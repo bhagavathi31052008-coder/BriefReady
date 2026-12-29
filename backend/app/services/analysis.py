@@ -1,0 +1,119 @@
+from __future__ import annotations
+
+import json
+import re
+import uuid
+from typing import Any, Protocol
+
+from app.models.schemas import (
+    BriefCreate,
+    BriefResponse,
+    ClarificationQuestion,
+    Deliverable,
+    EvidenceSpan,
+    Requirement,
+)
+from app.validators.evidence import find_span, verify_requirement_evidence
+
+
+class LLMAdapter(Protocol):
+    def complete(self, system: str, user: str) -> str: ...
+
+
+SYSTEM_PROMPT = """You are a requirements analyst. Given a raw client request, return JSON with keys:
+project_title, summary, confirmed (list), unclear (list), missing (list), questions (list), deliverables (list).
+Each requirement: {statement, evidence: [exact quote string]}.
+confirmed/unclear require evidence quotes from the request. missing requires no evidence.
+questions: {question, priority (high/medium/low), related (list of requirement ids)}.
+deliverables: {item, completion_criteria}.
+Only use information explicitly stated; mark unknowns as missing. Return valid JSON only."""
+
+
+def normalize(text: str) -> str:
+    return re.sub(r"\s+", " ", text.strip())
+
+
+def _make_id(prefix: str, i: int) -> str:
+    return f"{prefix}-{i+1}"
+
+
+def parse_llm_output(raw: str, source: str) -> BriefResponse:
+    # Strip markdown code fences if present
+    text = raw.strip()
+    if text.startswith("```"):
+        lines = text.splitlines()
+        # Remove first line (```json or ```) and last line (```)
+        if lines and lines[-1].strip() == "```":
+            lines = lines[1:-1]
+        elif lines:
+            lines = lines[1:]
+        text = "\n".join(lines).strip()
+    try:
+        data: dict[str, Any] = json.loads(text)
+    except json.JSONDecodeError as exc:
+        raise ValueError("Malformed LLM output") from exc
+
+    confirmed: list[Requirement] = []
+    for i, r in enumerate(data.get("confirmed", [])):
+        evs: list[EvidenceSpan] = []
+        for q in r.get("evidence", []):
+            span = find_span(source, q)
+            if span is not None:
+                evs.append(EvidenceSpan(quote=q, start=span[0], end=span[1]))
+        if not verify_requirement_evidence(source, evs):
+            raise ValueError("Unverified evidence on confirmed requirement")
+        confirmed.append(Requirement(id=_make_id("C", i), statement=r["statement"], classification="confirmed", evidence=evs))
+
+    unclear: list[Requirement] = []
+    for i, r in enumerate(data.get("unclear", [])):
+        evs = []
+        for q in r.get("evidence", []):
+            span = find_span(source, q)
+            if span is not None:
+                evs.append(EvidenceSpan(quote=q, start=span[0], end=span[1]))
+        if not verify_requirement_evidence(source, evs):
+            raise ValueError("Unverified evidence on unclear requirement")
+        unclear.append(Requirement(id=_make_id("U", i), statement=r["statement"], classification="unclear", evidence=evs))
+
+    missing: list[Requirement] = []
+    for i, r in enumerate(data.get("missing", [])):
+        missing.append(Requirement(id=_make_id("M", i), statement=r["statement"], classification="missing", evidence=[]))
+
+    questions: list[ClarificationQuestion] = []
+    for i, q in enumerate(data.get("questions", [])):
+        questions.append(ClarificationQuestion(
+            id=_make_id("Q", i),
+            question=q["question"],
+            priority=q.get("priority", "medium"),
+            related_requirement_ids=q.get("related", []),
+        ))
+
+    deliverables: list[Deliverable] = []
+    for i, d in enumerate(data.get("deliverables", [])):
+        deliverables.append(Deliverable(
+            id=_make_id("D", i),
+            item=d["item"],
+            completion_criteria=d["completion_criteria"],
+        ))
+
+    return BriefResponse(
+        project_title=data.get("project_title", "Untitled Project"),
+        summary=data.get("summary", ""),
+        confirmed=confirmed,
+        unclear=unclear,
+        missing=missing,
+        questions=questions,
+        deliverables=deliverables,
+    )
+
+
+def analyze(raw: str, adapter: LLMAdapter) -> BriefResponse:
+    source = normalize(raw)
+    if len(source) < 10:
+        raise ValueError("Input too short")
+    raw_out = adapter.complete(SYSTEM_PROMPT, source)
+    return parse_llm_output(raw_out, source)
+
+
+def analyze_from_create(payload: BriefCreate, adapter: LLMAdapter) -> BriefResponse:
+    return analyze(payload.raw_request, adapter)
