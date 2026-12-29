@@ -14,7 +14,7 @@ client = TestClient(app)
 @pytest.fixture(autouse=True)
 def temp_db(tmp_path, monkeypatch):
     db_file = tmp_path / "test.db"
-    monkeypatch.setattr(database, "DB_PATH", db_file)
+    monkeypatch.setattr(database.settings, "database_path", str(db_file))
     database.init_db()
     yield
 
