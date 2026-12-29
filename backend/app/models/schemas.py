@@ -40,6 +40,8 @@ class BriefCreate(BaseModel):
 
 
 class BriefResponse(BaseModel):
+    id: str = ""
+    raw_request: str = ""
     project_title: str = Field(min_length=1)
     summary: str = Field(min_length=1)
     confirmed: list[Requirement] = Field(default_factory=list)

@@ -3,6 +3,8 @@ export type Requirement = { id: string; statement: string; classification: "conf
 export type ClarificationQuestion = { id: string; question: string; priority: "high" | "medium" | "low"; related_requirement_ids: string[] };
 export type Deliverable = { id: string; item: string; completion_criteria: string };
 export type BriefResponse = {
+  id: string;
+  raw_request: string;
   project_title: string;
   summary: string;
   confirmed: Requirement[];

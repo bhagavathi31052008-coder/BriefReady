@@ -8,7 +8,6 @@ export default function App() {
     <BrowserRouter>
       <Routes>
         <Route path="/" element={<IntakePage />} />
-        <Route path="/brief/result" element={<BriefPage />} />
         <Route path="/brief/:id" element={<BriefPage />} />
         <Route path="*" element={<NotFound />} />
       </Routes>
