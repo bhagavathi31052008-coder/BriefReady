@@ -1,6 +1,14 @@
 import type { BriefCreate, BriefResponse } from "../types/brief";
 
-export const API_BASE = import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8000";
+const rawApiBase = import.meta.env.VITE_API_BASE_URL;
+
+if (import.meta.env.PROD && !rawApiBase) {
+  throw new Error(
+    "VITE_API_BASE_URL must be set in production. The frontend cannot fall back to a local backend."
+  );
+}
+
+export const API_BASE = rawApiBase ? rawApiBase : "http://localhost:8000";
 
 export type ApiErrorCategory = "network" | "validation" | "auth" | "rate_limit" | "server" | "unknown";
 

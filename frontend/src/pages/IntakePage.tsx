@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import { submitBrief, ApiError } from "../lib/api";
+import { submitBrief, ApiError, API_BASE } from "../lib/api";
 import { Button } from "../components/ui/button";
 import { Textarea } from "../components/ui/textarea";
 import { Card, CardContent, CardHeader, CardTitle } from "../components/ui/card";
@@ -20,7 +20,7 @@ export default function IntakePage() {
   const checkHealth = async () => {
     setStatus("checking");
     try {
-      const r = await fetch(`${import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8000"}/api/health`);
+      const r = await fetch(`${API_BASE}/api/health`);
       setStatus(r.ok ? "ok" : "error");
     } catch {
       setStatus("error");
