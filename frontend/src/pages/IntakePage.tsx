@@ -5,7 +5,11 @@ import { Button } from "../components/ui/button";
 import { Textarea } from "../components/ui/textarea";
 import { Card, CardContent, CardHeader, CardTitle } from "../components/ui/card";
 
-const EXAMPLE = "We need an app for our team to manage tasks and stuff, maybe with notifications.";
+const EXAMPLES = [
+  { label: "Task manager", text: "We need an app for our team to manage tasks and stuff, maybe with notifications." },
+  { label: "Client portal", text: "Build a client portal where customers can view invoices, submit support tickets, and track project progress." },
+  { label: "Booking app", text: "Create a booking app for a fitness studio with class schedules, member profiles, and payment processing." },
+];
 
 export default function IntakePage() {
   const [text, setText] = useState("");
@@ -67,50 +71,83 @@ export default function IntakePage() {
 
   return (
     <>
-      <a href="#main-content" className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:bg-white focus:px-4 focus:py-2 focus:rounded focus:shadow focus:ring-2 focus:ring-neutral-400">
+      <a href="#main-content" className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:bg-white focus:px-4 focus:py-2 focus:rounded focus:shadow focus:ring-2 focus:ring-[#7A8B6F]">
         Skip to main content
       </a>
-      <main id="main-content" className="min-h-screen bg-neutral-50 text-neutral-900" tabIndex={-1}>
-        <header className="border-b border-neutral-200 bg-white">
-          <div className="mx-auto max-w-3xl px-6 py-4 flex items-center justify-between">
-            <span className="font-semibold tracking-tight">BriefReady</span>
-            <button onClick={checkHealth} className="text-sm text-neutral-600 hover:text-neutral-900 focus:outline-none focus:ring-2 focus:ring-neutral-400 rounded px-2 py-1" aria-label="Check backend connection status">
-              Backend: {status === "idle" ? "unknown" : status}
+      <main id="main-content" className="min-h-screen bg-[#F7F5F0] text-[#1C1C1C]" tabIndex={-1}>
+        <header className="border-b border-[#E3DFD6] bg-white/70 backdrop-blur">
+          <div className="mx-auto max-w-6xl px-6 py-5 flex items-center justify-between">
+            <span className="font-heading text-xl font-medium tracking-tight">BriefReady</span>
+            <div className="flex items-center gap-4">
+              <a href="/dashboard" className="text-sm text-[#6B665C] hover:text-[#1C1C1C]">Dashboard</a>
+              <button onClick={checkHealth} className="flex items-center gap-2 text-sm text-[#6B665C] hover:text-[#1C1C1C] focus:outline-none focus:ring-2 focus:ring-[#7A8B6F] rounded px-2 py-1" aria-label="Check backend connection status">
+              <span aria-hidden="true" className={`inline-block h-2 w-2 rounded-full ${status === "ok" ? "bg-[#7A8B6F]" : status === "error" ? "bg-[#B8A88A]" : "bg-[#C9C4B8]"}`} />
+              <span>
+                {status === "ok" ? "All systems operational" : status === "error" ? "Service temporarily unavailable" : "Checking backend…"}
+              </span>
             </button>
           </div>
+          </div>
         </header>
-        <section className="mx-auto max-w-3xl px-6 py-16" aria-labelledby="page-heading">
-          <h1 id="page-heading" className="text-3xl font-semibold tracking-tight">Turn vague client requests into clear project scope.</h1>
-          <p className="mt-3 text-neutral-600">
-            BriefReady analyzes a client request and produces confirmed requirements, unclear items, missing information, evidence, clarification questions, and a deliverables checklist.
+
+        <section className="mx-auto max-w-6xl px-6 pt-16 pb-10">
+          <p className="text-xs uppercase tracking-[0.25em] text-[#7A8B6F] mb-4">Project Brief Review</p>
+          <h1 className="font-heading text-5xl md:text-6xl font-medium leading-[1.05] tracking-tight max-w-4xl">
+            Turn vague requests into <em className="italic text-[#7A8B6F]">crystal-clear</em> project briefs.
+          </h1>
+          <p className="mt-6 text-lg text-[#6B665C] max-w-2xl leading-relaxed">
+            BriefReady transforms a raw client message into an evidence-backed brief: confirmed requirements, open questions, missing information, and a deliverables checklist — before you write a line of code.
           </p>
-          <Card className="mt-8">
+          <div className="mt-8 flex flex-wrap gap-x-8 gap-y-2 text-sm text-[#6B665C]">
+            <span className="flex items-center gap-2"><span className="h-1.5 w-1.5 rounded-full bg-[#7A8B6F]" />Evidence-backed requirements</span>
+            <span className="flex items-center gap-2"><span className="h-1.5 w-1.5 rounded-full bg-[#7A8B6F]" />Scope clarity</span>
+            <span className="flex items-center gap-2"><span className="h-1.5 w-1.5 rounded-full bg-[#7A8B6F]" />Clarification questions</span>
+            <span className="flex items-center gap-2"><span className="h-1.5 w-1.5 rounded-full bg-[#7A8B6F]" />Structured deliverables</span>
+          </div>
+        </section>
+
+        <section className="mx-auto max-w-3xl px-6 pb-20" aria-labelledby="page-heading">
+          <h2 id="page-heading" className="sr-only">Client request</h2>
+          <Card>
             <CardHeader><CardTitle>Client request</CardTitle></CardHeader>
-            <CardContent className="space-y-3">
+            <CardContent className="space-y-4">
+              <div className="flex flex-wrap gap-2">
+                {EXAMPLES.map((ex) => (
+                  <button
+                    key={ex.label}
+                    type="button"
+                    onClick={() => setText(ex.text)}
+                    disabled={loading}
+                    className="rounded-full border border-[#E3DFD6] bg-[#F7F5F0] px-3 py-1 text-xs text-[#6B665C] hover:border-[#7A8B6F] hover:text-[#1C1C1C] transition-colors disabled:opacity-50"
+                  >
+                    {ex.label}
+                  </button>
+                ))}
+              </div>
               <Textarea
                 ref={textareaRef}
                 value={text}
                 onChange={(e) => setText(e.target.value)}
                 placeholder="Describe the client's request..."
-                className="min-h-[180px]"
+                className="min-h-[200px]"
                 maxLength={20000}
                 disabled={loading}
                 aria-label="Client request input"
                 aria-describedby="char-count privacy-notice"
               />
-              <div id="char-count" className="flex items-center justify-between text-sm text-neutral-500">
+              <div id="char-count" className="flex items-center justify-between text-sm text-[#6B665C]">
                 <span>{text.length} / 20000</span>
-                <button className="underline focus:outline-none focus:ring-2 focus:ring-neutral-400 rounded px-1" onClick={() => setText(EXAMPLE)} disabled={loading} aria-label="Use example request">
+                <button className="underline focus:outline-none focus:ring-2 focus:ring-[#7A8B6F] rounded px-1" onClick={() => setText(EXAMPLES[0].text)} disabled={loading} aria-label="Use example request">
                   Use example
                 </button>
               </div>
 
               {loading && (
                 <div role="status" aria-live="polite" aria-label="Analyzing request" className="space-y-2">
-                  <div className="h-4 bg-neutral-200 rounded animate-pulse w-3/4" aria-hidden="true" />
-                  <div className="h-4 bg-neutral-200 rounded animate-pulse w-1/2" aria-hidden="true" />
-                  <div className="h-4 bg-neutral-200 rounded animate-pulse w-5/6" aria-hidden="true" />
-                  <p className="text-sm text-neutral-500 text-center mt-2">Analyzing your request…</p>
+                  <div className="h-4 bg-[#E3DFD6] rounded animate-pulse w-3/4" aria-hidden="true" />
+                  <div className="h-4 bg-[#E3DFD6] rounded animate-pulse w-1/2" aria-hidden="true" />
+                  <div className="h-4 bg-[#E3DFD6] rounded animate-pulse w-5/6" aria-hidden="true" />
+                  <p className="text-sm text-[#6B665C] text-center mt-2">Analyzing your request…</p>
                 </div>
               )}
 
@@ -119,13 +156,13 @@ export default function IntakePage() {
                   ref={errorRef}
                   role="alert"
                   tabIndex={-1}
-                  className="rounded-md bg-red-50 border border-red-200 p-3 text-sm text-red-700 focus:outline-none"
+                  className="rounded-md bg-[#F5E6E6] border border-[#A2544A]/30 p-3 text-sm text-[#A2544A] focus:outline-none"
                 >
                   <p>{error}</p>
                   {(errorCategory === "network" || errorCategory === "server" || errorCategory === "rate_limit") && (
                     <button
                       onClick={retry}
-                      className="mt-2 text-red-800 underline font-medium hover:text-red-900 focus:outline-none focus:ring-2 focus:ring-red-400 rounded px-1"
+                      className="mt-2 text-[#A2544A] underline font-medium hover:text-[#8B3F37] focus:outline-none focus:ring-2 focus:ring-[#A2544A] rounded px-1"
                     >
                       Retry
                     </button>
@@ -136,10 +173,14 @@ export default function IntakePage() {
               <Button className="w-full min-h-[44px]" onClick={analyze} disabled={loading || text.trim().length < 10} aria-busy={loading}>
                 {loading ? "Analyzing…" : "Analyze Request"}
               </Button>
-              <p id="privacy-notice" className="text-xs text-neutral-400">Your request is processed by our AI service. Do not include sensitive personal data.</p>
+              <p id="privacy-notice" className="text-xs text-[#6B665C]">Your request is processed by our AI service. Do not include sensitive personal data.</p>
             </CardContent>
           </Card>
         </section>
+
+        <footer className="border-t border-[#E3DFD6] py-8 text-center text-xs text-[#6B665C]">
+          BriefReady · Evidence-backed briefs
+        </footer>
       </main>
     </>
   );

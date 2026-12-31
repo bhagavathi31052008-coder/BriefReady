@@ -101,3 +101,42 @@ npm run build
 
 - [Round 2 Submission Report](docs/ROUND2_SUBMISSION.md)
 - [Architecture](docs/ARCHITECTURE.md)
+
+## Brief Management Dashboard
+
+- Dashboard route: /dashboard (lists, searches, sorts, duplicates and deletes briefs).
+- API endpoints added: GET /api/briefs, POST /api/briefs/{id}/duplicate, DELETE /api/briefs/{id}.
+- Checklist completion state is stored in browser localStorage.
+
+## Sprint 3 — Advanced AI Intelligence
+
+- Ambiguity detection (e.g. modern design, ASAP, user-friendly) with reasons and clarification questions.
+- Contradiction detection for conflicting requirements.
+- Requirement categorization: functional, non-functional, design, technical, business.
+- Scope creep detection.
+- Project risk analysis (deadline, scope, dependency, information).
+- Evidence-backed confidence indicators; assumptions never presented as confirmed.
+- Integrated into BriefPage Analysis insights section.
+- Backend: app/services/intelligence.py, schemas extended; frontend: types/brief.ts, BriefPage.
+
+## Sprint 4 — Interactive Scope Refinement
+
+- Interactive clarification: answer unanswered questions via a refinement panel.
+- Client response analysis: paste client responses, match to existing questions (answered/partial/unanswered).
+- Change detection: highlights added/removed/modified requirements after refinement.
+- Requirement approval: mark requirements as pending/approved/rejected.
+- Selective regeneration: regenerate specific sections (requirements, questions, deliverables, risks).
+- Version history: updated analyses saved as new versions; restoration preserves newer versions.
+- Endpoints: POST /api/briefs/{id}/refine, POST /api/briefs/{id}/client-response, PUT /api/briefs/{id}/approvals/{requirement_id}.
+- Refinement service: backend/app/services/refinement.py.
+
+## Sprint 5 — Security, Reliability & Production Hardening
+
+- Authentication: register/login/logout with PBKDF2 password hashing and HMAC-signed expiring tokens (24h).
+- Authorization: user ownership on briefs; ownership enforced on read/update/delete/duplicate/versions/export/refine/approvals; anonymous access preserved for existing unauthenticated briefs.
+- Shareable links: revocable share tokens with optional expiration; public /shared/{token} read-only, no management endpoints.
+- API security: 1MB request size limit, rate limiting on POST /api/briefs (expensive AI endpoint), input validation via Pydantic, generic error messages.
+- Reliability: structured /api/ready readiness check, init_db on startup, database failure safe responses.
+- Endpoints: POST /api/auth/register, POST /api/auth/login, POST /api/auth/logout, POST /api/briefs/{id}/share, GET /api/shared/{token}, DELETE /api/briefs/{id}/share/{token}.
+- Security tests: auth/login, cross-user access denial (403), share token revocation, rate limiting, readiness check.
+- Config: SECRET_KEY env var (auto-generated if missing); LLM_API_KEY via backend/.env (untracked).

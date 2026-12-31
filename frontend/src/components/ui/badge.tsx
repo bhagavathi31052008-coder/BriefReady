@@ -3,16 +3,16 @@ import { type HTMLAttributes } from "react";
 type Variant = "confirmed" | "unclear" | "missing" | "neutral";
 
 const styles: Record<Variant, string> = {
-  confirmed: "bg-green-100 text-green-800 border-green-200",
-  unclear: "bg-amber-100 text-amber-800 border-amber-200",
-  missing: "bg-red-100 text-red-800 border-red-200",
-  neutral: "bg-neutral-100 text-neutral-700 border-neutral-200",
+  confirmed: "bg-[#E6EBE3] text-[#5F6F57] border-[#7A8B6F]/30",
+  unclear: "bg-[#F5F0E6] text-[#8B7A5F] border-[#B8A88A]/30",
+  missing: "bg-[#F5E6E6] text-[#A2544A] border-[#A2544A]/30",
+  neutral: "bg-[#F0EDE6] text-[#6B665C] border-[#E3DFD6]",
 };
 
 const icons: Record<Variant, string> = {
   confirmed: "✓",
   unclear: "?",
-  missing: "✗",
+  missing: "×",
   neutral: "•",
 };
 

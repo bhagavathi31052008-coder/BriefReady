@@ -64,7 +64,7 @@ def test_retrieve_invalid_id():
     assert r.status_code == 404
 
 
-def test_retrieve_malformed_id():
+def test_list_briefs_endpoint():
     r = client.get("/api/briefs/")
-    # Should be 404 or 405 (route not found / method not allowed)
-    assert r.status_code in (404, 405, 307)
+    assert r.status_code == 200
+    assert isinstance(r.json(), list)

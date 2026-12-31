@@ -61,14 +61,14 @@ export function SourceViewer({ source, highlights, activeStart, activeEnd }: {
       role="region"
       aria-label="Original client request"
       aria-live="polite"
-      className="mt-2 whitespace-pre-wrap rounded-md bg-white p-4 border border-neutral-200 text-sm leading-relaxed"
+      className="mt-2 whitespace-pre-wrap rounded-md bg-[#F7F5F0] p-4 border border-[#E3DFD6] text-sm leading-relaxed text-[#1C1C1C]"
     >
       {segments.map((seg, i) =>
         seg.highlighted ? (
           <mark
             key={i}
             ref={seg.active ? activeRef : undefined}
-            className={`rounded px-0.5 ${seg.active ? "bg-yellow-300 text-neutral-900 ring-2 ring-yellow-500" : "bg-yellow-100 text-neutral-900"}`}
+            className={`rounded px-0.5 ${seg.active ? "bg-[#7A8B6F]/25 text-[#1C1C1C] ring-2 ring-[#7A8B6F]" : "bg-[#7A8B6F]/12 text-[#1C1C1C]"}`}
           >
             {seg.text}
           </mark>

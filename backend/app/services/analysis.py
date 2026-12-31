@@ -10,6 +10,10 @@ from app.models.schemas import (
     BriefResponse,
     ClarificationQuestion,
     Deliverable,
+    Ambiguity,
+    Contradiction,
+    ScopeCreep,
+    Risk,
     EvidenceSpan,
     Requirement,
 )
@@ -112,8 +116,28 @@ def analyze(raw: str, adapter: LLMAdapter) -> BriefResponse:
     if len(source) < 10:
         raise ValueError("Input too short")
     raw_out = adapter.complete(SYSTEM_PROMPT, source)
-    return parse_llm_output(raw_out, source)
+    brief = parse_llm_output(raw_out, source)
+    return _merge_intelligence(brief, source)
 
 
 def analyze_from_create(payload: BriefCreate, adapter: LLMAdapter) -> BriefResponse:
     return analyze(payload.raw_request, adapter)
+
+def _merge_intelligence(brief: BriefResponse, raw: str) -> BriefResponse:
+    from app.services.intelligence import build_intelligence
+    result = build_intelligence(raw)
+    brief.ambiguities = [
+        Ambiguity(phrase=a.phrase, reason=a.reason, clarification_question=a.clarification_question)
+        for a in result.ambiguities
+    ]
+    brief.contradictions = [
+        Contradiction(statement_a=c.statement_a, statement_b=c.statement_b, explanation=c.explanation)
+        for c in result.contradictions
+    ]
+    brief.scope_creep = [
+        ScopeCreep(phrase=s.phrase, reason=s.reason, clarification_question=s.clarification_question)
+        for s in result.scope_creep
+    ]
+    brief.risks = [Risk(kind=r.kind, description=r.description, source=r.source) for r in result.risks]
+    brief.categories = result.categories
+    return brief
