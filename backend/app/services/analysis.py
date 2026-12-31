@@ -28,7 +28,9 @@ SYSTEM_PROMPT = """You are a requirements analyst. Given a raw client request, r
 project_title, summary, confirmed (list), unclear (list), missing (list), questions (list), deliverables (list).
 Each requirement: {statement, evidence: [exact quote string]}.
 confirmed/unclear require evidence quotes from the request. missing requires no evidence.
-questions: {question, priority (high/medium/low), related (list of requirement ids)}.
+Only mark a requirement as confirmed when it is explicitly stated in the request; do not classify assumptions or inferences as confirmed.
+Identify missing information thoroughly, including business contact details, product catalog content, enquiry form fields, and submission destinations when not provided.
+questions: {question, priority (high/medium/low), related (list of requirement ids)}. Questions must be specific, non-duplicative, and directly tied to missing or unclear requirements; do not ask about information already provided.
 deliverables: {item, completion_criteria}.
 Only use information explicitly stated; mark unknowns as missing. Return valid JSON only."""
 

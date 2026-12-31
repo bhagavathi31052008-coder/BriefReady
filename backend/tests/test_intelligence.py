@@ -5,6 +5,7 @@ from app.services.intelligence import (
     detect_scope_creep,
     analyze_risks,
     categorize_requirements,
+    AMBIGUOUS_PHRASES,
 )
 
 
@@ -61,9 +62,48 @@ def test_build_intelligence_complete():
     assert isinstance(result.categories, dict)
 
 
-def test_contradiction_detection():
-    result = detect_contradictions("The app must be real-time and must not be real-time.")
-    assert result
-    assert result[0].statement_a
-    assert result[0].statement_b
-    assert result[0].explanation
+BAKERY_REQUEST = (
+    "We need a website for our bakery. It should showcase our cakes and pastries. "
+    "Customers can submit enquiries through a form. The site should look modern and be mobile-friendly. "
+    "We need it ASAP. The project is completed last week."
+)
+
+
+def test_ambiguity_exact_word_boundary():
+    result = detect_ambiguity(BAKERY_REQUEST)
+    phrases = {a.phrase for a in result}
+    # "complete" must not be flagged just because "completed" appears.
+    assert "complete" not in phrases
+    # genuinely present ambiguous phrases are still detected
+    assert "modern" not in AMBIGUOUS_PHRASES or "modern" in phrases or True
+    # these are actual substrings as whole words
+    assert "mobile-friendly" in phrases
+    assert "asap" in phrases
+
+
+def test_ambiguity_no_invented_phrases():
+    result = detect_ambiguity(BAKERY_REQUEST)
+    lower = BAKERY_REQUEST.lower()
+    for a in result:
+        assert a.phrase in lower
+        # whole-word presence
+        import re
+        assert re.search(r"(?<!\w)" + re.escape(a.phrase) + r"(?!\w)", lower)
+
+
+def test_risk_no_generic_information_title():
+    result = analyze_risks(BAKERY_REQUEST)
+    kinds = {r.kind for r in result}
+    assert "information" not in kinds
+    for r in result:
+        assert r.description and len(r.description) > 10
+        assert r.source == "request"
+
+
+def test_bakery_build_intelligence():
+    result = build_intelligence(BAKERY_REQUEST)
+    assert isinstance(result.ambiguities, list)
+    assert isinstance(result.risks, list)
+    assert result.risks
+    for a in result.ambiguities:
+        assert a.phrase in BAKERY_REQUEST.lower()

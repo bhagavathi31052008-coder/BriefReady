@@ -75,7 +75,13 @@ def _normalize(text: str) -> str:
 
 def _find_phrases(source: str, phrases: dict[str, str]) -> list[str]:
     lower = source.lower()
-    return [p for p in phrases if p in lower]
+    out = []
+    for p in phrases:
+        # Match whole words/phrases only; never invent a phrase from a substring.
+        pattern = r"(?<!\w)" + re.escape(p) + r"(?!\w)"
+        if re.search(pattern, lower):
+            out.append(p)
+    return out
 
 
 def detect_ambiguity(raw: str) -> list[Ambiguity]:
@@ -175,15 +181,15 @@ def analyze_risks(raw: str) -> list[Risk]:
     risks = []
     lower = source.lower()
     if "asap" in lower or "deadline" in lower or "urgent" in lower:
-        risks.append(Risk("deadline", "A tight or undefined deadline may compress scope.", "request"))
+        risks.append(Risk("deadline", "A tight or undefined deadline may compress scope and quality.", "request"))
     if "and also" in lower or "multiple platforms" in lower or "payment" in lower:
-        risks.append(Risk("scope", "Additional integrations or platforms may expand scope.", "request"))
+        risks.append(Risk("scope", "Additional integrations or platforms may expand scope beyond the initial plan.", "request"))
     if "payment" in lower or "auth" in lower or "integration" in lower:
-        risks.append(Risk("dependency", "Third-party or security dependencies may introduce lead time.", "request"))
+        risks.append(Risk("dependency", "Third-party or security dependencies may introduce lead time and compliance work.", "request"))
     if "we need" in lower and not any(k in lower for k in ["must", "should"]):
-        risks.append(Risk("information", "Requirements are stated without explicit criteria.", "request"))
+        risks.append(Risk("requirements", "Requirements are stated without explicit acceptance criteria or priorities.", "request"))
     if not risks:
-        risks.append(Risk("information", "Risk assessment is limited without more specifics.", "request"))
+        risks.append(Risk("requirements", "Provide measurable acceptance criteria, constraints, and priorities to enable a complete risk assessment.", "request"))
     return risks
 
 
