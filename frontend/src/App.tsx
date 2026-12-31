@@ -1,4 +1,4 @@
-import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate, Outlet } from "react-router-dom";
 import IntakePage from "./pages/IntakePage";
 import BriefPage from "./pages/BriefPage";
 import SharedBriefPage from "./pages/SharedBriefPage";
@@ -8,9 +8,9 @@ import LoginPage from "./pages/LoginPage";
 import RegisterPage from "./pages/RegisterPage";
 import { AuthProvider, useAuth } from "./contexts/AuthContext";
 
-function ProtectedRoute({ children }: { children?: React.ReactNode }) {
+function ProtectedRoute() {
   const { token } = useAuth();
-  return token ? <>{children}</> : <Navigate to="/login" replace />;
+  return token ? <Outlet /> : <Navigate to="/login" replace />;
 }
 
 export default function App() {
