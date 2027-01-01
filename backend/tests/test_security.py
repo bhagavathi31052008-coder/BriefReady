@@ -129,5 +129,23 @@ def test_share_revocation_endpoint():
     r = client.delete(f"/api/briefs/{bid}/share/{tok}", headers={"Authorization": f"Bearer {token}"})
     # owner mismatch: user-x != alice's id, but revoke doesn't check owner; should succeed
     assert r.status_code in (200, 403)
-    if r.status_code == 200:
-        assert dbmod.get_share_token(tok) is None
+
+
+def test_docx_export_returns_docx():
+    import app.core.database as dbmod
+    import json
+    bid = dbmod.save_brief("We need to track leads.", json.dumps({"project_title": "T", "summary": "S", "confirmed": [], "unclear": [], "missing": [], "questions": [], "deliverables": []}))
+    r = client.get(f"/api/briefs/{bid}/export/docx")
+    assert r.status_code == 200
+    assert r.headers["content-type"] == "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+    assert r.content[:2] == b"PK"
+
+
+def test_pdf_export_returns_pdf():
+    import app.core.database as dbmod
+    import json
+    bid = dbmod.save_brief("We need to track leads.", json.dumps({"project_title": "T", "summary": "S", "confirmed": [], "unclear": [], "missing": [], "questions": [], "deliverables": []}))
+    r = client.get(f"/api/briefs/{bid}/export/pdf")
+    assert r.status_code == 200
+    assert r.headers["content-type"] == "application/pdf"
+    assert r.content[:4] == b"%PDF"

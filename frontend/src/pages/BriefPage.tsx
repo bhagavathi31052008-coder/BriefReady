@@ -1,7 +1,7 @@
 import { useEffect, useState, useRef } from "react";
 import { useParams, useLocation, Link } from "react-router-dom";
 import type { BriefResponse, Requirement, BriefVersion, RefinementResponse, ClientResponseAnalysis } from "../types/brief";
-import { getBrief, updateBrief, listVersions, getVersion, restoreVersion, ApiError, API_BASE, refineBrief, analyzeClientResponse, setApproval, createShareLink } from "../lib/api";
+import { getBrief, updateBrief, listVersions, getVersion, restoreVersion, ApiError, API_BASE, refineBrief, analyzeClientResponse, setApproval, createShareLink, authHeaders } from "../lib/api";
 import { Badge } from "../components/ui/badge";
 import { SourceViewer } from "../components/SourceViewer";
 
@@ -25,6 +25,28 @@ function hashString(str: string): string {
     hash = hash & hash;
   }
   return Math.abs(hash).toString(36);
+}
+
+function copyToClipboard(text: string): Promise<void> {
+  if (navigator.clipboard?.writeText) {
+    return navigator.clipboard.writeText(text);
+  }
+  return new Promise((resolve, reject) => {
+    const ta = document.createElement("textarea");
+    ta.value = text;
+    ta.style.position = "fixed";
+    ta.style.opacity = "0";
+    document.body.appendChild(ta);
+    ta.select();
+    try {
+      document.execCommand("copy");
+      resolve();
+    } catch (e) {
+      reject(e);
+    } finally {
+      document.body.removeChild(ta);
+    }
+  });
 }
 
 function loadChecklist(key: string): Set<number> {
@@ -124,7 +146,13 @@ export default function BriefPage() {
   const [clientAnalysis, setClientAnalysis] = useState<ClientResponseAnalysis | null>(null);
   const [changeDiff, setChangeDiff] = useState<RefinementResponse["diff"] | null>(null);
   const [shareLink, setShareLink] = useState<string | null>(null);
+  const [shareError, setShareError] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+  const [copyStatus, setCopyStatus] = useState<"idle" | "copied" | "error">("idle");
+  const [copyError, setCopyError] = useState<string | null>(null);
   const [sharing, setSharing] = useState(false);
+  const [exportingPdf, setExportingPdf] = useState(false);
+  const [exportingDocx, setExportingDocx] = useState(false);
   const [refinementSections, setRefinementSections] = useState<string[]>(["requirements", "questions", "deliverables", "risks"]);
   const mainRef = useRef<HTMLElement>(null);
 
@@ -163,6 +191,7 @@ export default function BriefPage() {
 
   const copyBrief = async () => {
     if (!brief) return;
+    setCopyError(null);
     const text = [
       brief.project_title,
       "",
@@ -182,11 +211,23 @@ export default function BriefPage() {
       "",
       "Deliverables:",
       ...brief.deliverables.map((d) => `- ${d.item}: ${d.completion_criteria}`),
+      "",
+      "Insights:",
+      "Ambiguities:",
+      ...(brief.ambiguities?.length ? brief.ambiguities.map((a) => `- ${a.phrase} — ${a.reason}`) : ["- None"]),
+      "Contradictions:",
+      ...(brief.contradictions?.length ? brief.contradictions.map((c) => `- ${c.statement_a} vs ${c.statement_b} — ${c.explanation}`) : ["- None"]),
+      "Scope creep:",
+      ...(brief.scope_creep?.length ? brief.scope_creep.map((s) => `- ${s.phrase} — ${s.reason}`) : ["- None"]),
+      "Risks:",
+      ...(brief.risks?.length ? brief.risks.map((r) => `- ${r.kind}: ${r.description}`) : ["- None"]),
     ].join("\n");
     try {
-      await navigator.clipboard.writeText(text);
-    } catch {
-      // ignore clipboard errors
+      await copyToClipboard(text);
+      setCopyStatus("copied");
+    } catch (e) {
+      setCopyStatus("error");
+      setCopyError(e instanceof Error ? e.message : "Failed to copy to clipboard.");
     }
   };
 
@@ -316,18 +357,81 @@ export default function BriefPage() {
     }
   };
 
+  const downloadPdf = async () => {
+    if (!id) return;
+    setExportingPdf(true);
+    try {
+      const res = await fetch(`${API_BASE}/api/briefs/${encodeURIComponent(id)}/export/pdf`, {
+        headers: authHeaders(),
+      });
+      if (!res.ok) throw new Error("PDF export failed.");
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `${brief?.project_title || "brief"}.pdf`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    } catch (e) {
+      // ignore
+    } finally {
+      setExportingPdf(false);
+    }
+  };
+
+  const downloadDocx = async () => {
+    if (!id) return;
+    setExportingDocx(true);
+    try {
+      const res = await fetch(`${API_BASE}/api/briefs/${encodeURIComponent(id)}/export/docx`, {
+        headers: authHeaders(),
+      });
+      if (!res.ok) throw new Error("DOCX export failed.");
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `${brief?.project_title || "brief"}.docx`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    } catch (e) {
+      // ignore
+    } finally {
+      setExportingDocx(false);
+    }
+  };
+
   const handleShare = async () => {
     if (!id) return;
     setSharing(true);
+    setShareError(null);
+    setCopied(false);
     try {
       const res = await createShareLink(id);
       const full = `${window.location.origin}${res.url}`;
       setShareLink(full);
-      try { await navigator.clipboard.writeText(full); } catch { /* ignore */ }
+      await copyToClipboard(full);
+      setCopied(true);
     } catch (e) {
-      // ignore
+      setShareError(e instanceof ApiError ? e.message : (e instanceof Error ? e.message : "Failed to create share link."));
     } finally {
       setSharing(false);
+    }
+  };
+
+  const copyShareLink = async () => {
+    if (!shareLink) return;
+    try {
+      await copyToClipboard(shareLink);
+      setCopied(true);
+      setShareError(null);
+    } catch (e) {
+      setCopied(false);
+      setShareError("Could not copy to clipboard. You can select the link manually.");
     }
   };
 
@@ -388,14 +492,14 @@ export default function BriefPage() {
               <button onClick={startEdit} className="rounded-md border border-[#E3DFD6] bg-white px-3 py-1.5 text-sm text-[#6B665C] hover:text-[#1C1C1C] hover:border-[#7A8B6F] transition-colors">
                 Edit
               </button>
-              <a href={`${API_BASE}/api/briefs/${id}/export/pdf`} target="_blank" rel="noopener" className="rounded-md border border-[#E3DFD6] bg-white px-3 py-1.5 text-sm text-[#6B665C] hover:text-[#1C1C1C] hover:border-[#7A8B6F] transition-colors">
-                PDF
-              </a>
-              <a href={`${API_BASE}/api/briefs/${id}/export/docx`} target="_blank" rel="noopener" className="rounded-md border border-[#E3DFD6] bg-white px-3 py-1.5 text-sm text-[#6B665C] hover:text-[#1C1C1C] hover:border-[#7A8B6F] transition-colors">
-                DOCX
-              </a>
+              <button onClick={downloadPdf} disabled={exportingPdf} className="rounded-md border border-[#E3DFD6] bg-white px-3 py-1.5 text-sm text-[#6B665C] hover:text-[#1C1C1C] hover:border-[#7A8B6F] transition-colors disabled:opacity-50">
+                {exportingPdf ? "Exporting…" : "PDF"}
+              </button>
+              <button onClick={downloadDocx} disabled={exportingDocx} className="rounded-md border border-[#E3DFD6] bg-white px-3 py-1.5 text-sm text-[#6B665C] hover:text-[#1C1C1C] hover:border-[#7A8B6F] transition-colors disabled:opacity-50">
+                {exportingDocx ? "Exporting…" : "DOCX"}
+              </button>
               <button onClick={copyBrief} className="rounded-md border border-[#E3DFD6] bg-white px-3 py-1.5 text-sm text-[#6B665C] hover:text-[#1C1C1C] hover:border-[#7A8B6F] transition-colors">
-                Copy
+                {copyStatus === "copied" ? "Copied" : copyStatus === "error" ? "Copy failed" : "Copy"}
               </button>
               <button onClick={printBrief} className="rounded-md border border-[#E3DFD6] bg-white px-3 py-1.5 text-sm text-[#6B665C] hover:text-[#1C1C1C] hover:border-[#7A8B6F] transition-colors">
                 Print
@@ -420,9 +524,26 @@ export default function BriefPage() {
         )}
 
         {shareLink && (
-          <div className="rounded-md border border-[#7A8B6F]/40 bg-[#E6EBE3] p-3 text-sm text-[#1C1C1C]">
-            Share link copied: <span className="font-mono text-xs break-all">{shareLink}</span>
+          <div className="rounded-md border border-[#7A8B6F]/40 bg-[#E6EBE3] p-3 text-sm text-[#1C1C1C] space-y-2">
+            <p>
+              {copied ? "Share link copied to clipboard." : "Share link created:"}
+              {" "}<span className="font-mono text-xs break-all">{shareLink}</span>
+            </p>
+            <button onClick={copyShareLink} className="text-xs text-[#7A8B6F] underline">
+              {copied ? "Copied" : "Copy link"}
+            </button>
           </div>
+        )}
+
+        {shareError && <p role="alert" className="text-sm text-[#A2544A]">{shareError}</p>}
+
+        {copyStatus === "copied" && (
+          <div className="rounded-md border border-[#7A8B6F]/40 bg-[#E6EBE3] p-3 text-sm text-[#1C1C1C]">
+            Brief copied to clipboard, including requirements, questions, deliverables and insights.
+          </div>
+        )}
+        {copyStatus === "error" && (
+          <p role="alert" className="text-sm text-[#A2544A]">{copyError || "Failed to copy to clipboard."}</p>
         )}
 
         {editing && editBrief && (

@@ -1,132 +1,61 @@
-# BriefReady — Deployment Readiness Audit (Phase 6A)
+# BriefReady — Deployment Readiness
 
-## 1. Git Status and Repository
+Current state as of the "Finalize BriefReady core features and QA fixes" commit.
 
-- **Branch:** `master`
-- **Commits:** 1 (`8c0a8b9` — "Initial working version: BriefReady with Gemini integration")
-- **Uncommitted changes:** 10 modified files + 6 untracked files (all Phase 3–5 work)
-- **GitHub remote:** None configured (`git remote -v` returns empty)
-- **Verified:** No `.env` or `.db` files tracked by Git; only `.env.example` files are tracked
+## 1. Repository / Git
 
-## 2. Frontend Production Build
+- Branch: `master`
+- Remote: `origin` → `https://github.com/bhagavathi31052008-coder/BriefReady.git`
+- Latest commit: `Finalize BriefReady core features and QA fixes`
+- No `.env`, database files, `node_modules`, or build artifacts are tracked; only `.env.example` files are tracked.
 
-- **Command:** `npm run build` (runs `tsc -b && vite build`)
-- **Output directory:** `frontend/dist/`
-- **Build output:** `dist/index.html`, `dist/assets/index-*.css` (~20KB), `dist/assets/index-*.js` (~272KB)
-- **Verified:** Build succeeds with no TypeScript errors
+## 2. Frontend build
 
-## 3. Backend Startup
+- Command: `npm run build` (runs `tsc -b && vite build`), output `frontend/dist/`.
+- Vercel SPA routing is configured in `frontend/vercel.json` (rewrite `/(.*)` → `/index.html`) so direct navigation/refresh on `/dashboard`, `/login`, `/register`, `/brief/:id`, `/shared/:token` works.
+- Frontend API base: `VITE_API_BASE_URL` (build-time). In production it must point to the deployed Railway backend; in dev it defaults to `http://localhost:8000`.
 
-- **Command:** `uvicorn app.main:app --host 0.0.0.0 --port $PORT` (must add `--host 0.0.0.0` for hosting)
-- **Python version:** 3.11+ (tested with 3.11; 3.14 incompatible with pinned pydantic)
-- **Dependencies:** `pip install -r backend/requirements.txt`
-- **Note:** `requirements.txt` pins exact versions; no `sqlalchemy` (uses built-in `sqlite3`)
+## 3. Backend
 
-## 4. Environment Variables
+- Start (Railway via `backend/railway.toml`): `uvicorn app.main:app --host 0.0.0.0 --port $PORT`, healthcheck `/api/health`, restart on failure.
+- Python 3.11 (3.14 incompatible with pinned pydantic). Dependencies in `backend/requirements.txt`.
+- Database: SQLite. On Railway, point `DATABASE_PATH` to a persistent volume (e.g. `/data/briefready.db`) so data survives restarts/redeploys.
+- Startup runs `init_db()`, creating all tables (`briefs`, `brief_versions`, `users`, `share_tokens`).
 
-### Backend (from `.env.example`)
+## 4. Environment variables
+
+### Backend (`backend/.env`, not committed)
 | Variable | Required | Default | Description |
 |---|---|---|---|
-| `LLM_API_KEY` | Yes | — | Gemini API key |
-| `LLM_BASE_URL` | No | Gemini OpenAI-compatible URL | LLM endpoint |
-| `LLM_MODEL` | No | `gemini-2.5-flash` (config default; .env uses `gemini-3.5-flash-lite`) | Model name |
-| `LLM_TIMEOUT` | No | `30` | Request timeout (seconds) |
-| `CORS_ORIGINS` | No | `["http://localhost:5173"]` | Allowed origins (JSON array) |
+| `LLM_API_KEY` | Yes (for generation/refinement) | — | Gemini API key |
+| `LLM_BASE_URL` | No | `https://generativelanguage.googleapis.com/v1beta/openai` | OpenAI-compatible Gemini endpoint |
+| `LLM_MODEL` | No | `gemini-3.5-flash-lite` | Model name |
+| `LLM_TIMEOUT` | No | `30` | Request timeout (s) |
+| `CORS_ORIGINS` | No | `["http://localhost:5173"]` | JSON array of allowed origins; must include the deployed frontend origin |
+| `DATABASE_PATH` | No | `backend/briefready.db` | SQLite file path (use persistent volume in production) |
+| `SECRET_KEY` | No | auto-generated per process | HMAC token signing key; set explicitly in production so tokens survive restarts |
 
-### Frontend
-| Variable | Required | Default | Description |
-|---|---|---|---|
-| `VITE_API_BASE_URL` | No | `http://localhost:8000` | Backend API URL |
+### Frontend (build-time, `VITE_API_BASE_URL`)
+- Must be set to the Railway backend URL for the deployed frontend. Without it in production the app refuses to call a relative backend (fails fast rather than silently misrouting).
 
-## 5. CORS Configuration
+## 5. Implemented security / reliability
 
-- **File:** `backend/app/main.py` lines 8–14
-- **Current:** `allow_origins=settings.cors_origins` (from env, default `["http://localhost:5173"]`)
-- **Assessment:** Can support a separately hosted frontend by setting `CORS_ORIGINS` to the production frontend URL. Must update env var at deploy time.
+- Authentication: register/login/logout, PBKDF2-SHA256 password hashing, HMAC-signed 24h tokens (`app/core/security.py`).
+- Authorization: per-user ownership enforced (403) on read/update/delete/duplicate/versions/export/refine/approvals; anonymous briefs remain accessible without an owner.
+- Share links: revocable tokens with a default 30-day expiration; public read-only `/api/shared/{token}` and `/shared/{token}` page.
+- API security: 1 MB request size limit, rate limiting (10/min) on `POST /api/briefs`, Pydantic validation, generic error messages, CORS from env.
+- Reliability: `/api/health` and `/api/ready`, `init_db` on startup, safe handling of malformed LLM output, unverified evidence rejection.
+- Evidence: exact-substring validation against the source request for confirmed/unclear requirements (refinement accepts string or object evidence).
 
-## 6. Host/Port Binding
+## 6. Deployment configuration
 
-- **Current:** Uvicorn started with `--port 8000` (binds to `127.0.0.1` by default)
-- **Issue:** Default bind is localhost only; hosting platforms require `0.0.0.0`
-- **Fix needed:** Start with `--host 0.0.0.0 --port $PORT` (platform provides `$PORT`)
+- Frontend: Vercel project rooted at `frontend/` (uses `frontend/vercel.json`). Set `VITE_API_BASE_URL` to the Railway backend URL at build time.
+- Backend: Railway service rooted at `backend/` (`railway.toml`). Set `LLM_API_KEY` (and optionally `SECRET_KEY`, `CORS_ORIGINS`, `DATABASE_PATH`) in Railway environment variables / persistent volume. Add the Vercel frontend origin to `CORS_ORIGINS`.
+- The Railway backend URL is configured via the platform (not stored in the repo) and is referenced by the frontend's `VITE_API_BASE_URL`.
 
-## 7. SQLite Database Path
+## 7. Known limitations / notes
 
-- **File:** `backend/app/core/database.py` line 9: `DB_PATH = Path(__file__).resolve().parents[2] / "briefready.db"`
-- **Resolved path:** `backend/briefready.db` (relative to project root)
-- **Survival:** On platforms with ephemeral filesystems (Render free tier, Heroku), the DB file will be lost on restart/redeploy
-- **Recommendation:** For reliable persistence, use a managed database (PostgreSQL) or a platform with persistent disk (Railway, Fly.io)
-
-## 8. Persistent Storage Requirement
-
-- **Current:** SQLite file on local disk
-- **Reliability:** Not suitable for production on ephemeral filesystems
-- **Options:**
-  - Railway/Fly.io: persistent disk available (free tier)
-  - Render: ephemeral filesystem (free tier); DB lost on restart
-  - Supabase/Neon: managed PostgreSQL (free tier) — requires code change from sqlite3 to psycopg2
-
-## 9. Deployment Blockers and Security Concerns
-
-### Blockers
-1. **No GitHub remote:** Repository is local only; must push to GitHub for most hosting platforms
-2. **No `Procfile` or `render.yaml`:** Hosting platforms need startup configuration
-3. **SQLite on ephemeral filesystem:** Data loss on restart (Render/Heroku free tier)
-4. **CORS default:** Points to localhost; must update for production frontend URL
-5. **Host binding:** Must use `0.0.0.0` instead of default localhost
-
-### Security Concerns
-1. **No authentication:** Any user with a brief URL can access it
-2. **API key in `.env`:** Must be set as environment variable on hosting platform, not committed
-3. **CORS wildcards:** `allow_methods=["*"]` and `allow_headers=["*"]` — acceptable for MVP but should be tightened
-4. **No rate limiting:** Could be abused; acceptable for MVP/student project
-5. **No HTTPS enforcement:** Handled by hosting platform typically
-
-### Configuration Changes Needed (not yet applied)
-- Add `--host 0.0.0.0` to uvicorn startup
-- Set `CORS_ORIGINS` to production frontend URL
-- Set `LLM_API_KEY` as platform secret
-- Consider persistent disk or managed DB for SQLite
-
-## 10. Recommended Hosting Architecture (Student-Friendly, Free/Low-Cost)
-
-### Option A: Railway (Recommended)
-- **Frontend:** Vercel (free tier) — static site from `frontend/dist/`
-- **Backend:** Railway (free tier) — Python service with persistent disk for SQLite
-- **Database:** SQLite on persistent disk (Railway provides 1GB free)
-- **Pros:** Persistent disk, easy GitHub integration, free tier
-- **Cons:** Free tier has usage limits
-
-### Option B: Render
-- **Frontend:** Render Static Site (free) — from `frontend/dist/`
-- **Backend:** Render Web Service (free) — Python, but ephemeral filesystem
-- **Database:** SQLite lost on restart; upgrade to Render PostgreSQL (free tier) requires code change
-- **Pros:** Simple setup, free tier
-- **Cons:** Ephemeral filesystem on free tier
-
-### Option C: Fly.io
-- **Frontend:** Vercel or Netlify (free)
-- **Backend:** Fly.io (free tier) — persistent volumes available
-- **Database:** SQLite on persistent volume
-- **Pros:** Persistent volumes, generous free tier
-- **Cons:** More complex setup
-
-### Recommendation
-**Option A (Railway + Vercel)** is the best fit: persistent disk for SQLite, free tier, GitHub integration, minimal code changes. The only change needed is setting environment variables and adding `--host 0.0.0.0`.
-
-### Verified Facts vs. Recommendations
-
-**Verified (from code inspection):**
-- Build command: `npm run build` → `frontend/dist/`
-- Backend: FastAPI + Uvicorn, Python 3.11
-- DB path: `backend/briefready.db` (relative to project)
-- CORS: configurable via env, defaults to localhost
-- No remote Git repo configured
-- No deployment configuration files (Procfile, render.yaml, etc.)
-
-**Recommendations (not yet implemented):**
-- Hosting platform choice
-- Persistent disk or managed DB
-- Host binding change
-- Environment variable configuration on platform
-- Git remote setup and push
+- SQLite on a persistent volume is required for production data durability; ephemeral filesystems lose data on restart.
+- CORS must be updated per deployment (local `http://localhost:5173` / `http://127.0.0.1:5173` vs production Vercel origin).
+- Share tokens expire after 30 days by default and must be revoked manually to invalidate earlier.
+- `docs/DEPLOYMENT_READINESS.md` previously described an older state (no remote/auth/rate limiting); this document supersedes it.

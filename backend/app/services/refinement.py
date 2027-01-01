@@ -176,14 +176,38 @@ Sections to regenerate: {sections_str}
 Please return the updated brief as JSON, incorporating the client's answers and regenerating only the specified sections. Preserve evidence quotes from the source request for confirmed and unclear requirements."""
 
 
-def _validate_evidence_spans(source: str, evidence_items: list[dict[str, Any]]) -> list[EvidenceSpan]:
-    """Validate evidence quotes against the source text and return EvidenceSpan objects."""
+def _extract_evidence_quote(item: Any) -> str | None:
+    """Return the quote string from a string or object evidence item, or None."""
+    if isinstance(item, str):
+        return item
+    if isinstance(item, dict):
+        for key in ("quote", "text", "content", "value"):
+            val = item.get(key)
+            if isinstance(val, str) and val:
+                return val
+        return None
+    return None
+
+
+def _validate_evidence_spans(source: str, evidence_items: list[Any]) -> list[EvidenceSpan]:
+    """Validate evidence quotes against the source text and return EvidenceSpan objects.
+
+    Accepts evidence items as plain strings or objects containing a quote field.
+    Skips malformed items instead of raising.
+    """
     evs: list[EvidenceSpan] = []
+    has_quote = False
     for q in evidence_items:
-        span = find_span(source, q)
+        quote = _extract_evidence_quote(q)
+        if quote is None:
+            continue  # malformed item; skip gracefully
+        has_quote = True
+        span = find_span(source, quote)
         if span is not None:
-            evs.append(EvidenceSpan(quote=q, start=span[0], end=span[1]))
-    if not verify_requirement_evidence(source, evs):
+            evs.append(EvidenceSpan(quote=quote, start=span[0], end=span[1]))
+    if has_quote and not evs:
+        raise ValueError("Unverified evidence on requirement")
+    if evs and not verify_requirement_evidence(source, evs):
         raise ValueError("Unverified evidence on requirement")
     return evs
 
